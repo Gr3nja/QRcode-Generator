@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QRgen / Gr3nja</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        h1 {
+            color: #333;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            width: 300px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #generateBtn {
+            background-color: #007bff;
+            color: white;
+        }
+        #generateBtn:hover {
+            background-color: #0056b3;
+        }
+        #copyBtn, #downloadBtn {
+            background-color: #28a745;
+            color: white;
+        }
+        #copyBtn:hover, #downloadBtn:hover {
+            background-color: #218838;
+        }
+        #copyBtn:disabled, #downloadBtn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        #charCount {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 10px;
+        }
+        #errorMsg {
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+        #qrCode {
+            margin-top: 20px;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        footer {
+            margin-top: auto;
+            padding: 10px;
+            font-size: 12px;
+            color: #555;
+            text-align: center;
+        }
+        footer a {
+            color: #007bff;
+            text-decoration: none;
+        }
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>QRコード作成機</h1>
+    <input type="text" id="qrText" placeholder="QRコードにしたいテキストまたはURLを入力" oninput="updateCharCount()">
+    <div id="charCount">文字数: 0</div>
+    <div id="errorMsg"></div>
+    <div class="button-group">
+        <button id="generateBtn" onclick="generateQRCode()">QRコードを作成</button>
+        <button id="copyBtn" onclick="copyQRCode()" disabled>QRコードをコピー</button>
+        <button id="downloadBtn" onclick="downloadQRCode()" disabled>QRコードをダウンロード</button>
+    </div>
+    <div id="qrCode"></div>
+    <footer>
+        &copy; 2025 <a href="https://note.com/gr3nja" target="_blank">Gr3nja</a>. All rights reserved.
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script>
+        const MAX_CHARS = 1000;
+        let qrCanvas = null;
+
+        function updateCharCount() {
+            const qrText = document.getElementById('qrText').value;
+            const charCount = qrText.length;
+            const charCountDiv = document.getElementById('charCount');
+            const errorMsgDiv = document.getElementById('errorMsg');
+            charCountDiv.textContent = `文字数: ${charCount}`;
+            if (charCount > MAX_CHARS) {
+                charCountDiv.style.color = 'red';
+                errorMsgDiv.textContent = `エラー: 文字数が${MAX_CHARS}を超えています`;
+                errorMsgDiv.className = 'error';
+            } else {
+                charCountDiv.style.color = '#555';
+                errorMsgDiv.textContent = '';
+                errorMsgDiv.className = '';
+            }
+        }
+
+        function generateQRCode() {
+            const qrText = document.getElementById('qrText').value;
+            const qrCodeDiv = document.getElementById('qrCode');
+            const errorMsgDiv = document.getElementById('errorMsg');
+            const copyBtn = document.getElementById('copyBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            qrCodeDiv.innerHTML = '';
+            qrCanvas = null;
+            copyBtn.disabled = true;
+            downloadBtn.disabled = true;
+
+            if (qrText.length > MAX_CHARS) {
+                errorMsgDiv.textContent = `エラー: 文字数が${MAX_CHARS}を超えています`;
+                errorMsgDiv.className = 'error';
+                return;
+            }
+            if (qrText) {
+                QRCode.toCanvas(qrText, { errorCorrectionLevel: 'H' }, function (err, canvas) {
+                    if (err) {
+                        errorMsgDiv.textContent = 'エラー: QRコードの生成に失敗しました';
+                        errorMsgDiv.className = 'error';
+                        throw err;
+                    }
+                    qrCodeDiv.appendChild(canvas);
+                    qrCanvas = canvas;
+                    copyBtn.disabled = false;
+                    downloadBtn.disabled = false;
+                    errorMsgDiv.textContent = '';
+                    errorMsgDiv.className = '';
+                });
+            } else {
+                errorMsgDiv.textContent = 'エラー: テキストを入力してください';
+                errorMsgDiv.className = 'error';
+            }
+        }
+
+        function copyQRCode() {
+            if (!qrCanvas) {
+                document.getElementById('errorMsg').textContent = 'エラー: QRコードが生成されていません';
+                document.getElementById('errorMsg').className = 'error';
+                return;
+            }
+            qrCanvas.toBlob(function (blob) {
+                const item = new ClipboardItem({ 'image/png': blob });
+                navigator.clipboard.write([item]).then(() => {
+                    document.getElementById('errorMsg').textContent = 'QRコードをクリップボードにコピーしました';
+                    document.getElementById('errorMsg').className = 'success';
+                    setTimeout(() => { 
+                        document.getElementById('errorMsg').textContent = ''; 
+                        document.getElementById('errorMsg').className = '';
+                    }, 2000);
+                }).catch(err => {
+                    document.getElementById('errorMsg').textContent = 'エラー: コピーに失敗しました';
+                    document.getElementById('errorMsg').className = 'error';
+                    console.error(err);
+                });
+            });
+        }
+
+        function downloadQRCode() {
+            if (!qrCanvas) {
+                document.getElementById('errorMsg').textContent = 'エラー: QRコードが生成されていません';
+                document.getElementById('errorMsg').className = 'error';
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = qrCanvas.toDataURL('image/png');
+            link.download = 'qrcode.png';
+            link.click();
+            document.getElementById('errorMsg').textContent = 'QRコードをダウンロードしました';
+            document.getElementById('errorMsg').className = 'success';
+            setTimeout(() => { 
+                document.getElementById('errorMsg').textContent = ''; 
+                document.getElementById('errorMsg').className = '';
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
